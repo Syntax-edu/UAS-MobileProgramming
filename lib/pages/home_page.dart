@@ -1,14 +1,17 @@
 import 'package:flutter/material.dart';
 import '../models/game.dart';
 import '../services/api_service.dart';
+import '../services/favorites_store.dart';
 import '../widgets/external_link.dart';
+import '../widgets/favorite_button.dart';
 import '../widgets/game_card.dart';
 import '../widgets/request_state.dart';
 import 'detail_page.dart';
 
 class HomePage extends StatefulWidget {
-  const HomePage({super.key, this.apiService});
+  const HomePage({super.key, this.apiService, this.favorites});
   final ApiService? apiService;
+  final FavoritesStore? favorites;
   @override
   State<HomePage> createState() => _HomePageState();
 }
@@ -16,6 +19,7 @@ class HomePage extends StatefulWidget {
 class _HomePageState extends State<HomePage> {
   late final ApiService _api;
   late Future<List<Game>> _games;
+  bool _loadingCatalog = true;
   final _searchController = TextEditingController();
   String _query = '';
   String? _genre;
@@ -24,7 +28,7 @@ class _HomePageState extends State<HomePage> {
   void initState() {
     super.initState();
     _api = widget.apiService ?? ApiService();
-    _games = _api.fetchGames();
+    _games = _fetchGames();
   }
 
   @override
@@ -34,9 +38,29 @@ class _HomePageState extends State<HomePage> {
     super.dispose();
   }
 
+  Future<List<Game>> _fetchGames() async {
+    List<Game>? updatedGames;
+    try {
+      updatedGames = await _api.fetchGames();
+      return updatedGames;
+    } finally {
+      if (mounted) {
+        final games = updatedGames;
+        setState(() {
+          _loadingCatalog = false;
+          if (games != null && !games.any((game) => game.genre == _genre)) {
+            _genre = null;
+          }
+        });
+      }
+    }
+  }
+
   Future<void> _reload() async {
-    final request = _api.fetchGames();
+    if (_loadingCatalog) return;
+    final request = _fetchGames();
     setState(() {
+      _loadingCatalog = true;
       _games = request;
     });
     // FutureBuilder menangani error; indikator refresh tetap diselesaikan.
@@ -61,7 +85,7 @@ class _HomePageState extends State<HomePage> {
         actions: [
           IconButton(
             tooltip: 'Muat ulang katalog',
-            onPressed: _reload,
+            onPressed: _loadingCatalog ? null : _reload,
             icon: const Icon(Icons.refresh),
           ),
         ],
@@ -108,8 +132,7 @@ class _HomePageState extends State<HomePage> {
                 }
                 final genres = games.map((game) => game.genre).toSet().toList()
                   ..sort();
-                // Genre yang hilang setelah refresh tidak menyembunyikan data.
-                final selectedGenre = genres.contains(_genre) ? _genre : null;
+                final selectedGenre = _genre;
                 final visibleGames = games
                     .where((game) {
                       return (selectedGenre == null ||
@@ -201,13 +224,17 @@ class _HomePageState extends State<HomePage> {
                         );
                       }
                       final game = visibleGames[index - 1];
+                      final favorites = widget.favorites;
                       return GameCard(
                         game: game,
-                        onTap: () => Navigator.of(context).push(
-                          MaterialPageRoute<void>(
-                            builder: (_) =>
-                                DetailPage(game: game, apiService: _api),
-                          ),
+                        favoriteAction: favorites == null
+                            ? null
+                            : FavoriteButton(game: game, favorites: favorites),
+                        onTap: () => DetailPage.open(
+                          context,
+                          game: game,
+                          apiService: _api,
+                          favorites: favorites,
                         ),
                       );
                     },

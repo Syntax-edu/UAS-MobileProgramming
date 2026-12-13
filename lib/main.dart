@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'pages/home_page.dart';
+import 'pages/explorer_shell.dart';
 
 void main() => runApp(const GameExplorerApp());
 
@@ -23,7 +23,7 @@ class GameExplorerApp extends StatelessWidget {
           ),
         ),
       ),
-      home: const HomePage(),
+      home: const ExplorerShell(),
     );
   }
 }

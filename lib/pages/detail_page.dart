@@ -2,14 +2,35 @@ import 'package:flutter/material.dart';
 import '../models/game.dart';
 import '../models/game_detail.dart';
 import '../services/api_service.dart';
+import '../services/favorites_store.dart';
 import '../widgets/external_link.dart';
+import '../widgets/favorite_button.dart';
 import '../widgets/game_image.dart';
 import '../widgets/request_state.dart';
 
 class DetailPage extends StatefulWidget {
-  const DetailPage({super.key, required this.game, required this.apiService});
+  const DetailPage({
+    super.key,
+    required this.game,
+    required this.apiService,
+    this.favorites,
+  });
   final Game game;
   final ApiService apiService;
+  final FavoritesStore? favorites;
+
+  static Future<void> open(
+    BuildContext context, {
+    required Game game,
+    required ApiService apiService,
+    FavoritesStore? favorites,
+  }) => Navigator.of(context).push(
+    MaterialPageRoute<void>(
+      builder: (_) =>
+          DetailPage(game: game, apiService: apiService, favorites: favorites),
+    ),
+  );
+
   @override
   State<DetailPage> createState() => _DetailPageState();
 }
@@ -28,8 +49,15 @@ class _DetailPageState extends State<DetailPage> {
 
   @override
   Widget build(BuildContext context) {
+    final favorites = widget.favorites;
     return Scaffold(
-      appBar: AppBar(title: Text(widget.game.title)),
+      appBar: AppBar(
+        title: Text(widget.game.title),
+        actions: [
+          if (favorites != null)
+            FavoriteButton(game: widget.game, favorites: favorites),
+        ],
+      ),
       body: SafeArea(
         child: Center(
           child: ConstrainedBox(

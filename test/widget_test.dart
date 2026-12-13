@@ -123,6 +123,65 @@ void main() {
     expect(requests, 2);
     expect(find.text('Elvenar'), findsOneWidget);
   });
+  testWidgets('Muat ulang mencegah request katalog tumpang tindih', (
+    tester,
+  ) async {
+    final response = Completer<http.Response>();
+    var requests = 0;
+    await openHome(
+      tester,
+      MockClient((_) async {
+        if (++requests == 1) {
+          return http.Response(jsonEncode([overwatchJson]), 200);
+        }
+        return response.future;
+      }),
+    );
+    await tester.pumpAndSettle();
+
+    final reload = find.byWidgetPredicate(
+      (widget) =>
+          widget is IconButton && widget.tooltip == 'Muat ulang katalog',
+    );
+    final onPressed = tester.widget<IconButton>(reload).onPressed!;
+    onPressed();
+    onPressed();
+    await tester.pump();
+    expect(requests, 2);
+    expect(tester.widget<IconButton>(reload).onPressed, isNull);
+
+    response.complete(http.Response(jsonEncode([elvenarJson]), 200));
+    await tester.pumpAndSettle();
+    expect(find.text('Elvenar'), findsOneWidget);
+    expect(tester.widget<IconButton>(reload).onPressed, isNotNull);
+  });
+  testWidgets('Genre yang hilang setelah refresh tidak aktif kembali', (
+    tester,
+  ) async {
+    var requests = 0;
+    await openHome(
+      tester,
+      MockClient((_) async {
+        final games = ++requests == 2
+            ? [overwatchJson]
+            : [overwatchJson, elvenarJson];
+        return http.Response(jsonEncode(games), 200);
+      }),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byType(DropdownButtonFormField<String>));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Strategy').last);
+    await tester.pumpAndSettle();
+    expect(find.text('1 dari 2 game'), findsOneWidget);
+
+    for (var i = 0; i < 2; i++) {
+      await tester.tap(find.byTooltip('Muat ulang katalog'));
+      await tester.pumpAndSettle();
+    }
+    expect(find.text('Semua genre'), findsOneWidget);
+    expect(find.text('2 dari 2 game'), findsOneWidget);
+  });
   testWidgets('Detail, retry detail, dan kembali', (tester) async {
     var detailRequests = 0;
     await openHome(

@@ -6,10 +6,14 @@ class RequestState extends StatelessWidget {
     required this.message,
     this.icon = Icons.info_outline,
     this.onRetry,
+    this.actionLabel = 'Coba Lagi',
+    this.actionIcon = Icons.refresh,
   });
   final String message;
   final IconData icon;
   final VoidCallback? onRetry;
+  final String actionLabel;
+  final IconData actionIcon;
 
   @override
   Widget build(BuildContext context) {
@@ -26,8 +30,8 @@ class RequestState extends StatelessWidget {
               const SizedBox(height: 16),
               FilledButton.icon(
                 onPressed: onRetry,
-                icon: const Icon(Icons.refresh),
-                label: const Text('Coba Lagi'),
+                icon: Icon(actionIcon),
+                label: Text(actionLabel),
               ),
             ],
           ],
